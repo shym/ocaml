@@ -453,6 +453,9 @@ module Cached : sig
   exception Forcing_race
   val force : ('a, 'b) t -> ('a -> 'b) -> 'b
   (** @raise Forcing_race on concurrent or reentrant forcing. *)
+
+  val get_orig : ('a, 'b) t -> 'a
+  (** [get_orig (create x) = x] *)
 end
 
 (** {1 Operations on triples and quadruples} *)

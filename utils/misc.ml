@@ -565,21 +565,27 @@ let set_or_ignore f opt x =
 module Cached = struct
   type ('a, 'b) state =
     | Init of 'a
-    | Filled of 'b
-    | Forcing
+    | Filled of 'a * 'b
+    | Forcing of 'a
   type ('a, 'b) t = ('a, 'b) state Atomic.t
 
   let create a = Atomic.make (Init a)
   exception Forcing_race
   let force r f =
     match Atomic.get r with
-    | Filled v -> v
-    | Forcing -> raise Forcing_race
+    | Filled (_, v) -> v
+    | Forcing _ -> raise Forcing_race
     | (Init a) as init ->
-        if not (Atomic.compare_and_set r init Forcing) then raise Forcing_race;
+        let forcing = Forcing a in
+        if not (Atomic.compare_and_set r init forcing) then
+          raise Forcing_race;
         let v = f a in
-        if not (Atomic.compare_and_set r Forcing (Filled v)) then raise Forcing_race;
+        if not (Atomic.compare_and_set r forcing (Filled (a, v))) then
+          raise Forcing_race;
         v
+
+  let get_orig r =
+    match Atomic.get r with Init a | Filled (a, _) | Forcing a -> a
 end
 
 let fst3 (x, _, _) = x

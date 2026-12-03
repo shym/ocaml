@@ -28,42 +28,6 @@ let constructor_tag ~loc n =
        constructor, ~tag:%d is outside valid range." n;
   Tag n
 
-let rec of_shape_name loc : Asttypes.shape_name -> shape = function
-  | Any -> Shape.any
-  | Imm n -> Shape.imm [Imm n]
-  | Constructor { tag; size } -> Shape.block ?size [constructor_tag ~loc tag]
-  | Int -> Shape.any_immediate
-  | Float -> Shape.float
-  | String -> Shape.string
-  | Tuple { size } -> Shape.tuple ?size ()
-  | Array -> Shape.array
-  | Floatarray -> Shape.floatarray
-  | Function -> Shape.\#function
-  | Object -> Shape.\#object
-  | Lazy arg_shape_names ->
-      let arg_shape =
-        List.fold_left (fun shape name ->
-          Shape.union shape (of_shape_name loc name)
-        ) Shape.empty arg_shape_names
-      in
-      Shape.\#lazy arg_shape
-  | Continuation -> Shape.continuation
-  | Extensible_variant -> Shape.extensible_variant
-  | Polymorphic_variant { has_consts; has_nonconsts } ->
-      Shape.polymorphic_variant ~has_consts ~has_nonconsts
-  | Abstract { size } -> Shape.abstract ?size ()
-  | Custom { size } -> Shape.custom ?size ()
-
-let of_attributes loc attrs =
-  match Builtin_attributes.find_shapes attrs with
-  | None -> None
-  | Some shapes ->
-      Some (
-        List.fold_left (fun acc shape ->
-          Shape.union acc (of_shape_name loc shape)
-        ) Shape.empty shapes
-      )
-
 (* During head-shape computation we keep track of universal and
    existential variables encountered during the way. Universal
    variables are the parameters of the initial parametrized type
@@ -123,6 +87,109 @@ let var_is_existential env tyvar =
   | None -> false
   | Some Forall -> false
   | Some Exists -> true
+
+module type S = sig
+  type t
+  val union : t -> t -> t
+  val inter : t -> t -> t
+
+  val empty : t
+  val any : t
+  val poison : t
+
+  val any_immediate : t
+  val imm : imm list -> t
+  val block : ?size:int -> tag list -> t
+  val float : t
+  val string : t
+  val tuple : ?size:int -> unit -> t
+  val array : t
+  val floatarray : t
+  val \#function : t
+  val \#object : t
+  val \#lazy : t -> t
+  val continuation : t
+  val extensible_variant : t
+  val polymorphic_variant : has_consts:bool -> has_nonconsts:bool -> t
+  val abstract : ?size:int -> unit -> t
+  val custom : ?size:int -> unit -> t
+end
+
+module Shape_name = struct
+  type t = Asttypes.shape_name list
+
+  let union = List.append
+
+  module Shape_set = Set.Make (struct
+    type nonrec t = Asttypes.shape_name
+    let compare = Stdlib.compare
+  end)
+
+  let inter sh1 sh2 =
+    let open Shape_set in
+    let sh1 = of_list sh1 and sh2 = of_list sh2 in
+    to_list (inter sh1 sh2)
+
+  let empty = []
+  let any = [Asttypes.Any]
+  let poison = any
+  let any_immediate = [Asttypes.Int]
+  let imm = List.map (function Imm n -> Asttypes.Imm n)
+  let block ?size tags =
+    (* FIXME? This is used for other cases than constructors, probably *)
+    List.map (function Tag tag -> Asttypes.Constructor { tag; size }) tags
+  let float = [Asttypes.Float]
+  let string = [Asttypes.String]
+  let tuple ?size () = [Asttypes.Tuple {size}]
+  let array = [Asttypes.Array]
+  let floatarray = [Asttypes.Floatarray]
+  let \#function = [Asttypes.Function]
+  let \#object = [Asttypes.Object]
+  let \#lazy sh = [Asttypes.Lazy sh]
+  let continuation = [Asttypes.Continuation]
+  let extensible_variant = [Asttypes.Extensible_variant]
+  let polymorphic_variant ~has_consts ~has_nonconsts =
+    [Asttypes.Polymorphic_variant {has_consts;has_nonconsts}]
+  let abstract ?size () = [Asttypes.Abstract {size}]
+  let custom ?size () = [Asttypes.Custom {size}]
+end
+
+module Gen (Shape: S) = struct
+let rec of_shape_name loc : Asttypes.shape_name -> Shape.t = function
+  | Any -> Shape.any
+  | Imm n -> Shape.imm [Imm n]
+  | Constructor { tag; size } -> Shape.block ?size [constructor_tag ~loc tag]
+  | Int -> Shape.any_immediate
+  | Float -> Shape.float
+  | String -> Shape.string
+  | Tuple { size } -> Shape.tuple ?size ()
+  | Array -> Shape.array
+  | Floatarray -> Shape.floatarray
+  | Function -> Shape.\#function
+  | Object -> Shape.\#object
+  | Lazy arg_shape_names ->
+      let arg_shape =
+        List.fold_left (fun shape name ->
+          Shape.union shape (of_shape_name loc name)
+        ) Shape.empty arg_shape_names
+      in
+      Shape.\#lazy arg_shape
+  | Continuation -> Shape.continuation
+  | Extensible_variant -> Shape.extensible_variant
+  | Polymorphic_variant { has_consts; has_nonconsts } ->
+      Shape.polymorphic_variant ~has_consts ~has_nonconsts
+  | Abstract { size } -> Shape.abstract ?size ()
+  | Custom { size } -> Shape.custom ?size ()
+
+let of_attributes loc attrs =
+  match Builtin_attributes.find_shapes attrs with
+  | None -> None
+  | Some shapes ->
+      Some (
+        List.fold_left (fun acc shape ->
+          Shape.union acc (of_shape_name loc shape)
+        ) Shape.empty shapes
+      )
 
 let rec of_type_expr env ty fuel =
   match Types.get_desc ty with
@@ -370,8 +437,8 @@ let of_type_path genv path =
    for any possible value of the type parameters; this is what is
    required to check that the definition is valid, and it can be
    cached and reused for pattern-matching compilation. *)
-let of_unboxed_cstr_description genv descr =
-  try Misc.Cached.force descr (fun (decl, ty_arg) ->
+let of_unboxed_cstr_description get genv descr =
+  try get descr (fun (decl, ty_arg) ->
     let env, params = instance_decl genv decl in
     let ty_arg = Ctype.apply genv decl.type_params ty_arg params in
     of_type_expr env ty_arg initial_fuel)
@@ -389,14 +456,26 @@ let of_unboxed_cstr_description genv descr =
     *)
     Shape.any
 
-let of_regular_cstr_description genv descr =
+let of_regular_cstr_description get genv descr =
   match descr.cstr_tag with
   | Cstr_constant n -> Shape.imm [Imm n]
   | Cstr_block tag -> Shape.block ~size:descr.cstr_arity [Tag tag]
-  | Cstr_unboxed descr -> of_unboxed_cstr_description genv descr
+  | Cstr_unboxed descr -> of_unboxed_cstr_description get genv descr
   | Cstr_extension _ ->
       (* cannot occur in regular variants *)
       assert false
+end
+
+module M = Gen(Shape)
+include M
+
+let of_unboxed_cstr_description genv descr =
+  of_unboxed_cstr_description Misc.Cached.force genv descr
+
+let of_regular_cstr_description genv descr =
+  of_regular_cstr_description Misc.Cached.force genv descr
+
+module With_shape_name = Gen(Shape_name)
 
 let cstr_is_unboxed cstr =
   match cstr.cstr_tag with
@@ -411,6 +490,30 @@ let find_constructors_with_unboxed = function
       let has_unboxed_cstr = List.exists cstr_is_unboxed cstrs in
       if has_unboxed_cstr then Some cstrs
       else None
+
+(** Choose one head in [sh] head shape.
+    @raises Not_found on an empty head shape *)
+let choose_one_head sh =
+  let choose_on_any_int choose deflt = function
+    | Any -> deflt
+    | Those set -> choose set
+  in
+  match choose_on_any_int ImmSet.choose (Imm 0) sh.imms with
+  | n -> Immediate n
+  | exception Not_found -> (
+      match sh.blocks with
+      | Any -> Block (Tag 0, Size 0)
+      | Those blocks ->
+          let t, s = TagMap.choose blocks in
+          let s = choose_on_any_int SizeSet.choose (Size 0) s in
+          Block (t, s))
+
+let print_head ppf = function
+  | Immediate (Imm n) -> Format_doc.fprintf ppf "@[immediate %d@]" n
+  | Block (Tag t, Size 0) ->
+      Format_doc.fprintf ppf "@[block@ of@ tag@ %d@]" t
+  | Block (Tag t, Size s) ->
+      Format_doc.fprintf ppf "@[block@ of@ tag@ %d@ and@ size@ %d@]" t s
 
 let check_typedecl_conflicts ~loc genv cstrs =
   (* Boxed constructors, by construction, cannot have overlapping
@@ -447,19 +550,31 @@ let check_typedecl_conflicts ~loc genv cstrs =
   match conflict with
   | None -> ()
   | Some (i, cstri, shi) ->
+    let fmt_shape_names ppf shnm =
+      let open Format_doc in
+      fprintf ppf "@[[";
+      pp_print_list ~pp_sep:semicolon Builtin_attributes.print_shape_name ppf shnm;
+      fprintf ppf "]@]"
+    in
+    let get r f = f (Misc.Cached.get_orig r) in
+    let shnmi = With_shape_name.of_regular_cstr_description get genv cstri in
     cstrs |> List.iteri (fun j cstrj ->
       assert (j < i);
       let shj = cstr_shapes.(j) in
       if overlap shi shj then
         (* TODO: define a proper error with an error printer. *)
+        let shnmj = With_shape_name.of_regular_cstr_description get genv cstrj in
+        let common_head = choose_one_head (Shape.inter shi shj) in
         Location.raise_errorf ~loc
           "@[Constructors %s and %s have overlapping representations.\
              @;<1 2>shape of %s: %a\
              @;<1 2>shape of %s: %a\
+             @;<1 2>ambiguous head: %a\
            @]"
           cstrj.cstr_name cstri.cstr_name
-          cstrj.cstr_name Print_head_shape.doc shj
-          cstri.cstr_name Print_head_shape.doc shi
+          cstrj.cstr_name fmt_shape_names shnmj
+          cstri.cstr_name fmt_shape_names shnmi
+          print_head common_head
     )
 
 let check_typedecl_constraint ~loc decl shape =

@@ -20,8 +20,8 @@ Lines 1-4, characters 0-23:
 3 |   | Constant
 4 |   | Int of t [@unboxed]
 Error: Constructors Constant and Int have overlapping representations.
-         shape of Constant: {imm = [0]; blocks = [];}
-         shape of Int: {imm = Any; blocks = [];}
+         shape of Constant: [imm 0] shape of Int: [int]
+         ambiguous head: immediate 0
 |}]
 
 
@@ -34,8 +34,9 @@ Lines 1-3, characters 0-38:
 2 |   | Bool of bool
 3 |   | Maybe_int of int option [@unboxed]
 Error: Constructors Bool and Maybe_int have overlapping representations.
-         shape of Bool: {imm = []; blocks = [0 size [1]];}
-         shape of Maybe_int: {imm = [0]; blocks = [0 size [1]];}
+         shape of Bool: [constructor ~tag:0 ~size:1]
+         shape of Maybe_int: [imm 0; constructor ~tag:0 ~size:1]
+         ambiguous head: block of tag 0 and size 1
 |}]
 
 
@@ -52,8 +53,9 @@ Lines 3-5, characters 0-25:
 4 |   | Bool of bool
 5 |   | Ext of ext [@unboxed]
 Error: Constructors Bool and Ext have overlapping representations.
-         shape of Bool: {imm = []; blocks = [0 size [1]];}
-         shape of Ext: {imm = Any; blocks = [0];}
+         shape of Bool: [constructor ~tag:0 ~size:1]
+         shape of Ext: [polymorhic_variant ~has_consts:true ~has_nonconsts:true]
+         ambiguous head: block of tag 0 and size 1
 |}]
 
 type x =
@@ -65,8 +67,9 @@ Lines 1-3, characters 0-25:
 2 |   | Bool of bool [@unboxed]
 3 |   | Ext of ext [@unboxed]
 Error: Constructors Bool and Ext have overlapping representations.
-         shape of Bool: {imm = [0; 1]; blocks = [];}
-         shape of Ext: {imm = Any; blocks = [0];}
+         shape of Bool: [imm 0; imm 1]
+         shape of Ext: [polymorhic_variant ~has_consts:true ~has_nonconsts:true]
+         ambiguous head: immediate 0
 |}]
 
 type y =
@@ -78,9 +81,11 @@ Lines 1-3, characters 0-25:
 2 |   | Array of int array [@unboxed]
 3 |   | Ext of ext [@unboxed]
 Error: Constructors Array and Ext have overlapping representations.
-         shape of Array: {imm = []; blocks = [0; double_array];}
-         shape of Ext: {imm = Any; blocks = [0];}
+         shape of Array: [array]
+         shape of Ext: [polymorhic_variant ~has_consts:true ~has_nonconsts:true]
+         ambiguous head: block of tag 0
 |}]
+
 
 (* There is *no* conflict between Single and Double,
    thanks to our tracking of size/arity *)
