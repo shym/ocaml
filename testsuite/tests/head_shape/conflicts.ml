@@ -39,6 +39,49 @@ Error: Constructors Bool and Maybe_int have overlapping representations.
 |}]
 
 
+type ext = [ `A | `B of int ]
+
+type w =
+  | Bool of bool
+  | Ext of ext [@unboxed]
+[%%expect{|
+shape of ext: {imm = Any; blocks = [0];}
+type ext = [ `A | `B of int ]
+Lines 3-5, characters 0-25:
+3 | type w =
+4 |   | Bool of bool
+5 |   | Ext of ext [@unboxed]
+Error: Constructors Bool and Ext have overlapping representations.
+         shape of Bool: {imm = []; blocks = [0 size [1]];}
+         shape of Ext: {imm = Any; blocks = [0];}
+|}]
+
+type x =
+  | Bool of bool [@unboxed]
+  | Ext of ext [@unboxed]
+[%%expect{|
+Lines 1-3, characters 0-25:
+1 | type x =
+2 |   | Bool of bool [@unboxed]
+3 |   | Ext of ext [@unboxed]
+Error: Constructors Bool and Ext have overlapping representations.
+         shape of Bool: {imm = [0; 1]; blocks = [];}
+         shape of Ext: {imm = Any; blocks = [0];}
+|}]
+
+type y =
+  | Array of int array [@unboxed]
+  | Ext of ext [@unboxed]
+[%%expect{|
+Lines 1-3, characters 0-25:
+1 | type y =
+2 |   | Array of int array [@unboxed]
+3 |   | Ext of ext [@unboxed]
+Error: Constructors Array and Ext have overlapping representations.
+         shape of Array: {imm = []; blocks = [0; double_array];}
+         shape of Ext: {imm = Any; blocks = [0];}
+|}]
+
 (* There is *no* conflict between Single and Double,
    thanks to our tracking of size/arity *)
 type 'a solution =
@@ -70,7 +113,6 @@ Lines 1-3, characters 0-33:
 1 | type bad_cycle =
 2 |   | Case
 3 |   | Cycle of bad_cycle [@unboxed]
-Error: Constructors Case and Cycle have overlapping representations.
-         shape of Case: {imm = [0]; blocks = [];}
-         shape of Cycle: {imm = Any; blocks = Any;}
+Error: This type declaration is non-separated, it may contain both float and
+       non-float values.
 |}]
