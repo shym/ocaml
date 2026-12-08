@@ -10,6 +10,12 @@ shape of my_int: [int]
 type my_int = int
 |}]
 
+type my_char = char
+[%%expect{|
+shape of my_char: [int]
+type my_char = char
+|}]
+
 type my_bool = bool
 [%%expect{|
 shape of my_bool: [imm 0; imm 1]
