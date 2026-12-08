@@ -620,4 +620,6 @@ let check_typedecl genv (path, decl) =
   | Some cstrs ->
       check_typedecl_conflicts ~loc genv cstrs;
   end;
-  check_typedecl_constraint ~loc decl shape;
+  check_typedecl_constraint ~loc decl shape
+
+let shape_names_of_type_path = With_shape_name.of_type_path

@@ -7,9 +7,9 @@
 type imm = Imm of int [@unboxed]
 type valid = Nonconst of unit | Imm of imm [@unboxed]
 [%%expect{|
-shape of imm: {imm = Any; blocks = [];}
+shape of imm: [int]
 type imm = Imm of int [@unboxed]
-shape of valid: {imm = Any; blocks = [0 size [1]];}
+shape of valid: [constructor ~tag:0 ~size:1; int]
 type valid = Nonconst of unit | Imm of imm [@unboxed]
 |}]
 
@@ -59,48 +59,48 @@ type 'a id1 = 'a
 type 'a id2 = Id of 'a [@@unboxed] (* global unboxed variant *)
 type 'a id3 = Id of 'a [@unboxed]  (* the Id constructor is unboxed *)
 [%%expect{|
-shape of _ id1: {imm = Any; blocks = Any;}
+shape of _ id1: [any]
 type 'a id1 = 'a
-shape of _ id2: {imm = Any; blocks = Any;}
+shape of _ id2: [any]
 type 'a id2 = Id of 'a [@@unboxed]
-shape of _ id3: {imm = Any; blocks = Any;}
+shape of _ id3: [any]
 type 'a id3 = Id of 'a [@unboxed]
 |}]
 
 (* The definitions below should have the same head shapes as [int]. *)
 type t0 = int 
 [%%expect{|
-shape of t0: {imm = Any; blocks = [];}
+shape of t0: [int]
 type t0 = int
 |}]
 
 type t1 = int id1
 [%%expect{|
-shape of t1: {imm = Any; blocks = [];}
+shape of t1: [int]
 type t1 = int id1
 |}]
 
 type t2 = int id2
 [%%expect{|
-shape of t2: {imm = Any; blocks = [];}
+shape of t2: [int]
 type t2 = int id2
 |}]
 
 type t3 = int id3
 [%%expect{|
-shape of t3: {imm = Any; blocks = [];}
+shape of t3: [int]
 type t3 = int id3
 |}]
 
 type t22 = int id2 id2
 [%%expect{|
-shape of t22: {imm = Any; blocks = [];}
+shape of t22: [int]
 type t22 = int id2 id2
 |}]
 
 type t33 = int id3 id3
 [%%expect{|
-shape of t33: {imm = Any; blocks = [];}
+shape of t33: [int]
 type t33 = int id3 id3
 |}]
 
@@ -108,9 +108,9 @@ type t33 = int id3 id3
 type empty_list = { empty : 'a . 'a list } [@@unboxed]
 type test = Foo of empty_list [@unboxed]
 [%%expect{|
-shape of empty_list: {imm = [0]; blocks = [0 size [2]];}
+shape of empty_list: [imm 0; constructor ~tag:0 ~size:2]
 type empty_list = { empty : 'a. 'a list; } [@@unboxed]
-shape of test: {imm = [0]; blocks = [0 size [2]];}
+shape of test: [imm 0; constructor ~tag:0 ~size:2]
 type test = Foo of empty_list [@unboxed]
 |}]
 
@@ -118,9 +118,9 @@ type test = Foo of empty_list [@unboxed]
 type 'a fst = Fst of 'b [@unboxed] constraint 'a = 'b * 'c
 type t = Foo of (int * bool) fst [@unboxed]
 [%%expect{|
-shape of _ fst: {imm = Any; blocks = Any;}
+shape of _ fst: [any]
 type 'a fst = Fst of 'b [@unboxed] constraint 'a = 'b * 'c
-shape of t: {imm = Any; blocks = [];}
+shape of t: [int]
 type t = Foo of (int * bool) fst [@unboxed]
 |}]
 
@@ -130,10 +130,10 @@ type _ dyn =
 | String : string -> string dyn [@unboxed]
 type any_dyn = Any : 'ex dyn -> any_dyn [@unboxed]
 [%%expect {|
-shape of _ dyn: {imm = Any; blocks = [string];}
+shape of _ dyn: [int; string]
 type _ dyn =
     Int : int -> int dyn [@unboxed]
   | String : string -> string dyn [@unboxed]
-shape of any_dyn: {imm = Any; blocks = [string];}
+shape of any_dyn: [int; string]
 type any_dyn = Any : 'ex dyn -> any_dyn [@unboxed]
 |}]

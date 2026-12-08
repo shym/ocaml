@@ -19,6 +19,8 @@ type t = Head_shape_types.shape
 (** Returns the head shape information of type path *)
 val of_type_path : Env.t -> Path.t -> t
 
+val shape_names_of_type_path : Env.t -> Path.t -> Asttypes.shape_name list
+
 (** Returns the head shape information of the constructor
     of a regular (non-extensible) variant type. *)
 val of_regular_cstr_description :

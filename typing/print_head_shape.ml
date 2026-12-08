@@ -85,7 +85,7 @@ let pp ppf sh = Format_doc.compat doc ppf sh
 
 
 
-let print_type_declaration ~shape_of_type_path ppf env tydecl =
+let print_type_declaration ~pp ~shape_of_type_path ppf env tydecl =
   let open Typedtree in
   (* compute the head shape *)
   let head_shape = shape_of_type_path env (Path.Pident tydecl.typ_id) in
@@ -103,7 +103,7 @@ let print_type_declaration ~shape_of_type_path ppf env tydecl =
     any_params tydecl.typ_name.txt
     pp head_shape
 
-let print_in_structure ~shape_of_type_path ppf st =
+let print_in_structure ~pp ~shape_of_type_path ppf st =
   let open Tast_iterator in
   let cur_final_env = ref None in
   let parent = default_iterator in
@@ -117,7 +117,7 @@ let print_in_structure ~shape_of_type_path ppf st =
         parent.structure_item self it;
         let env = Option.get !cur_final_env in
         let print_tydecl decl =
-          print_type_declaration ~shape_of_type_path ppf env decl
+          print_type_declaration ~pp ~shape_of_type_path ppf env decl
         in
         match it.str_desc with
         | Tstr_type (_rec, tydecls) ->
@@ -126,7 +126,7 @@ let print_in_structure ~shape_of_type_path ppf st =
     }
   in iterator.structure iterator st
 
-let print_in_signature ~shape_of_type_path ppf si =
+let print_in_signature ~pp ~shape_of_type_path ppf si =
   let open Tast_iterator in
   let cur_final_env = ref None in
   let parent = default_iterator in
@@ -140,7 +140,7 @@ let print_in_signature ~shape_of_type_path ppf si =
         parent.signature_item self it;
         let env = Option.get !cur_final_env in
         let print_tydecl decl =
-          print_type_declaration ~shape_of_type_path ppf env decl
+          print_type_declaration ~pp ~shape_of_type_path ppf env decl
         in
         match it.sig_desc with
         | Tsig_type (_rec, tydecls) ->
@@ -148,3 +148,18 @@ let print_in_signature ~shape_of_type_path ppf si =
         | _ -> ()
     }
   in iterator.signature iterator si
+
+let pp_shape_names ppf shnm =
+  let open Format in
+  fprintf ppf "@[[";
+  pp_print_list
+    ~pp_sep:Format_doc.(compat semicolon)
+    (Format_doc.compat Builtin_attributes.print_shape_name)
+    ppf shnm;
+  fprintf ppf "]@]"
+
+let print_shape_names_in_structure = print_in_structure ~pp:pp_shape_names
+let print_shape_names_in_signature = print_in_signature ~pp:pp_shape_names
+
+let print_in_structure = print_in_structure ~pp
+let print_in_signature = print_in_signature ~pp

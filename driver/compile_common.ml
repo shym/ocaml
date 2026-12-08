@@ -81,8 +81,8 @@ let typecheck_intf { Parse_result.ast; info } =
   Builtin_attributes.warn_unused ();
   Warnings.check_fatal ();
   if !Clflags.dump_headshape then
-    Print_head_shape.print_in_signature
-      ~shape_of_type_path:Head_shape.of_type_path
+    Print_head_shape.print_shape_names_in_signature
+      ~shape_of_type_path:Head_shape.shape_names_of_type_path
       info.ppf_dump tsg;
   alerts, tsg
 
@@ -124,8 +124,8 @@ let typecheck_impl { Parse_result.ast = parsetree; info = i } =
     (fun fmt {Typedtree.shape; _} -> Shape.print fmt shape)
   |> print_if i.ppf_dump Clflags.dump_headshape
     (fun fmt {Typedtree.structure; _} ->
-       Print_head_shape.print_in_structure
-         ~shape_of_type_path:Head_shape.of_type_path
+      Print_head_shape.print_shape_names_in_structure
+        ~shape_of_type_path:Head_shape.shape_names_of_type_path
          fmt structure)
 
 let implementation info ~backend =

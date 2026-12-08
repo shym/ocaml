@@ -5,7 +5,7 @@
 
 type t = int
 [%%expect{|
-shape of t: {imm = Any; blocks = [];}
+shape of t: [int]
 type t = int
 |}]
 
@@ -46,7 +46,7 @@ type w =
   | Bool of bool
   | Ext of ext [@unboxed]
 [%%expect{|
-shape of ext: {imm = Any; blocks = [0];}
+shape of ext: [polymorhic_variant ~has_consts:true ~has_nonconsts:true]
 type ext = [ `A | `B of int ]
 Lines 3-5, characters 0-25:
 3 | type w =
@@ -95,8 +95,8 @@ type 'a solution =
   | Double of 'a pair [@unboxed]
 and 'a pair = 'a * 'a
 [%%expect{|
-shape of _ solution: {imm = [0]; blocks = [0 size [1; 2]];}
-shape of _ pair: {imm = []; blocks = [0 size [2]];}
+shape of _ solution: [imm 0; constructor ~tag:0 ~size:1; tuple ~size:2]
+shape of _ pair: [tuple ~size:2]
 type 'a solution = Zero | Single of 'a | Double of 'a pair [@unboxed]
 and 'a pair = 'a * 'a
 |}]
@@ -105,7 +105,7 @@ and 'a pair = 'a * 'a
 type benign_cycle =
   | Cycle of benign_cycle [@unboxed]
 [%%expect{|
-shape of benign_cycle: {imm = Any; blocks = Any;}
+shape of benign_cycle: [any]
 type benign_cycle = Cycle of benign_cycle [@unboxed]
 |}]
 

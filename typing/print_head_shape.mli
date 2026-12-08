@@ -27,3 +27,12 @@ val print_in_signature :
 val print_in_structure :
   shape_of_type_path:(Env.t -> Path.t -> head_shape) ->
   Format.formatter -> Typedtree.structure -> unit
+
+type shape_names := Asttypes.shape_name list
+val pp_shape_names : shape_names Format_doc.format_printer
+val print_shape_names_in_signature :
+  shape_of_type_path:(Env.t -> Path.t -> shape_names) ->
+  Format.formatter -> Typedtree.signature -> unit
+val print_shape_names_in_structure :
+  shape_of_type_path:(Env.t -> Path.t -> shape_names) ->
+  Format.formatter -> Typedtree.structure -> unit
